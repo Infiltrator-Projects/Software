@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   linux:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, linux-native]
     timeout-minutes: 20
     # Publication is deliberately the final step of the same job that qualified
     # the release bundle. The token is exposed only to that step and checkout
@@ -28,6 +28,13 @@ jobs:
       contents: write
 
     steps:
+      - name: Prepare isolated Ubuntu build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y ca-certificates sudo git curl jq gh unzip zip xz-utils build-essential
       - name: Check out source and Common
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -205,3 +212,9 @@ jobs:
           bash tools/release.sh publish-github
           "${{ steps.identity.outputs.version }}" "$GITHUB_SHA"
           dist/release "$GITHUB_REPOSITORY"
+    container:
+      image: ubuntu:24.04
+    defaults:
+      run:
+        shell: bash
+    if: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) }}
